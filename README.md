@@ -70,10 +70,13 @@ It may not work when:
 10. Confirm viewed state is removed again and the unviewed count increases
 
 ## Local validation used for this feature
+- `node validate.js`
 - `python3 -c "import json; json.load(open('manifest.json'))"`
 - `node --check popup.js`
 - `node --check githubPage.js`
 - `node --check service-worker.js`
+
+The validation script bundles the core checks above and also fetches a real public GitHub pull request **Files changed** page to verify the extension's DOM assumptions still match a live page.
 
 ## Runtime validation / loadability
 This project is a Chrome extension, so there is no dev server to restart. The correct runtime validation is:
