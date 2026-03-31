@@ -1,10 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "GitHub Code Review Helper",
-  "version": "1.0",
-  "description": "Quickly toggle viewing state of code on GitHub pull requests or reviews with one click!",
+  "name": "GitHub PR Review Helper",
+  "version": "1.2.0",
+  "description": "Navigate GitHub pull requests faster with file summaries, next-file jumps, and viewed-toggle helpers.",
   "permissions": ["activeTab", "scripting"],
   "host_permissions": ["https://github.com/*"],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["githubPage.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

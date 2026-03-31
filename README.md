@@ -1,196 +1,97 @@
-# GitHub Code Review Helper
+# GitHub PR Review Helper
 
-Chrome extension for reducing friction while reviewing GitHub pull requests.
+A lightweight Chrome extension for GitHub pull request review pages.
 
-## Current status
-This repo currently implements two bulk actions from the popup:
-- **Viewed**: attempts to mark all files as viewed on the active GitHub PR page
-- **Reset**: attempts to unmark viewed files
+## Version
+Current version: **1.2.0**
 
-The implementation is intentionally tiny, but the current DOM interaction is brittle and needs modernization before bigger review-helper features are added.
+## What it does now
+This release adds a real PR navigation helper on top of the original bulk-viewed workflow.
 
-## Repo review summary
+Features:
+- **Refresh page summary** from the popup
+- See counts for:
+  - changed files
+  - unviewed files
+  - files with comments
+- **Jump to next unviewed file**
+- **Jump to next file with comments**
+- **Mark all files as viewed**
+- **Reset all viewed files**
+- clearer feedback when the current page is unsupported or GitHub is not exposing the needed controls
 
-### Target project
-- Project path: `/Users/notrixsubagents/Documents/projects/github-chrome-extension`
-- Extension type: Manifest V3 popup-driven extension
-- Current files:
-  - `manifest.json`
-  - `popup.html`
-  - `popup.js`
-  - `icons/*`
+## Why this feature was chosen
+For large pull requests, the biggest pain is often navigation rather than raw toggling. This version helps reviewers answer:
+- what is left to look at?
+- where are the commented files?
+- what should I jump to next?
 
-### What the current code does
-The popup injects a short function into the active tab with `chrome.scripting.executeScript(...)` and clicks all elements matching:
-- `.js-reviewed-checkbox` to mark files viewed
-- `.js-reviewed-checkbox` again to undo viewed state
+It keeps the extension lightweight and popup-driven, without adding auth or backend complexity.
 
-So the current behavior is:
-- no persistent content script
-- no internal state or page analysis
-- no GitHub API usage
-- no file navigation, thread awareness, or comment awareness
-
-## Verified current behavior and constraints
-
-### Static code review findings
-- The extension only works on `https://github.com/*` pages.
-- It requires `activeTab` and `scripting`, which is appropriate for the current injection model.
-- All page logic lives inline inside the popup event handlers, which makes selector maintenance harder.
-- The popup labels are user-friendly but underspecified for edge cases.
-
-### Live GitHub validation
-Manual DOM validation was performed against a public PR files page:
-- URL used: `https://github.com/vercel/next.js/pull/81546/files`
-- Confirmed modern GitHub still exposes the PR files view and file list normally.
-- Confirmed the current selector `.js-reviewed-checkbox` was **not present** on that signed-out public PR files page.
-- Observed related UI elements like `.js-viewed-files-toggle`, but not the per-file selector the extension currently depends on.
-
-### What this means
-The current implementation is likely only functional when GitHub renders authenticated reviewer controls, and may fail silently on:
-- signed-out browsing
-- PR pages where viewed state controls are hidden or lazy-rendered
-- DOM variations across review states
-
-## Exact GitHub PR pages likely supported today
-Based on the current implementation, the extension is only realistically aimed at:
+## Supported pages
+Designed for:
+- `https://github.com/*`
 - GitHub pull request **Files changed** pages
-- authenticated sessions where per-file viewed checkboxes are rendered in the DOM
+- sessions where GitHub renders per-file viewed toggles and changed file sections
 
-It is **not** clearly validated for:
-- Conversation tab
-- Checks tab
-- commit diff pages
-- split vs unified diff variations
-- collapsed/lazy-loaded diffs
-- signed-out public PR viewing
+It may not work when:
+- you are not on the **Files changed** tab
+- GitHub is not showing reviewer viewed controls
+- the PR page has not fully loaded yet
+- GitHub changes internal DOM structure for file/comment sections
+- some comment markers are hidden inside collapsed or lazy-loaded sections
 
-## Brittle selectors and interaction patterns
-The main brittle assumptions are:
-1. `.js-reviewed-checkbox` always exists
-2. all target checkboxes are already mounted in the DOM
-3. clicking each checkbox is safe and immediate
-4. GitHub keeps stable internal class names for review UI
-5. the current page is a PR files page rather than another GitHub page
+## Repo structure
+- `manifest.json` — extension metadata and permissions
+- `popup.html` — popup UI
+- `popup.js` — popup behavior and summary/navigation actions
+- `githubPage.js` — GitHub page detection, file summary extraction, navigation, and viewed-toggle logic
+- `service-worker.js` — minimal MV3 background worker
+- `icons/` — extension icons
 
-Other weaknesses:
-- no page-type detection
-- no user-facing error or “unsupported page” message
-- no reporting of how many files were changed
-- no resilience around lazy-loaded file sections
+## Install locally in Chrome
+1. Open `chrome://extensions`
+2. Turn on **Developer mode**
+3. Click **Load unpacked**
+4. Select this folder: `/Users/notrixsubagents/Documents/projects/github-chrome-extension`
+5. If the extension is already loaded, click **Reload** after pulling these changes
+6. Pin the extension if you want quicker access while reviewing PRs
 
-## Smallest architecture improvement that helps future work
-The smallest worthwhile improvement is to separate **popup UI** from **GitHub page logic**.
+## Manual test flow
+1. Load or reload the unpacked extension in Chrome
+2. Open a GitHub pull request on the **Files changed** tab
+3. Click the extension icon
+4. Confirm the popup reports counts for changed files, unviewed files, and files with comments
+5. Click **Jump to next unviewed file** and confirm the page scrolls to the next unviewed file section
+6. Click **Jump to next file with comments** and confirm the page scrolls to a file section containing comments
+7. Click **Mark all files as viewed**
+8. Confirm GitHub marks available files as viewed and the unviewed count drops
+9. Click **Reset all viewed files**
+10. Confirm viewed state is removed again and the unviewed count increases
 
-Recommended minimal restructuring:
-- keep popup as a small command surface
-- move GitHub DOM/query logic into a dedicated script such as `githubPage.js`
-- centralize selectors/constants in one place
-- add a lightweight page analysis function that returns:
-  - whether the page is a supported PR files page
-  - whether viewed controls are present
-  - counts for files/comments/unresolved indicators when available
-
-This preserves the current lightweight model while making future features easier to add and debug.
-
-## Should logic move to a clearer content-script structure?
-**Yes, eventually — but not necessarily full-time always-on content logic yet.**
-
-Best next step:
-- keep popup-driven actions for now
-- inject a dedicated page module instead of inline anonymous functions
-- only consider persistent content scripts once the feature set needs background state, keyboard navigation, or live page observation
-
-Why this is the right intermediate step:
-- lower complexity than a full architecture rewrite
-- easier testing and maintenance than popup-only inline functions
-- keeps permissions minimal
-- creates a natural place for future PR-analysis helpers
-
-## Which review pain points are realistic without GitHub API auth?
-Realistic with DOM-only lightweight extension:
-- next/previous file navigation
-- changed-file quick jump menu
-- summary/count of changed files on the current page
-- unresolved thread detection when clearly exposed in DOM
-- focus mode based on visible DOM signals
-- bulk viewed/unviewed helpers
-
-Less reliable without API/auth:
-- cross-tab review history
-- deep review metadata across hidden states
-- robust repository-wide reviewer analytics
-- anything requiring server-side PR state beyond the rendered page
-
-## Product opportunity comparison
-
-### Best first real feature: changed-file quick jump + next/previous navigation
-Why this wins first:
-- very visible reviewer value
-- easier manual validation than thread parsing
-- less brittle than trying to infer all unresolved state immediately
-- useful on almost every non-trivial PR
-- builds reusable page-analysis primitives for later features
-
-### Second-best feature: unresolved thread helper
-Potentially very high value, but riskier because:
-- GitHub’s DOM for review thread state is more nuanced
-- unresolved/resolved indicators may vary by page state and auth state
-- validation is more situational
-
-### Lower-priority opportunities
-- focus mode for comment-heavy files
-- reviewer checklist helper
-- smarter bulk actions by file category
-
-## Recommended implementation sequence
-1. **Task 02 - Upgrade baseline**
-   - bump version
-   - move injected page logic into its own file
-   - add page detection + graceful unsupported-page messaging
-   - improve README and install/test notes
-2. **Task 03 - First review-helper feature**
-   - implement changed-file quick jump and/or next/previous file navigation
-   - expose file counts and current-file awareness in popup
-3. **Follow-up**
-   - add unresolved-thread detection
-   - add focus/filter modes once DOM signals are proven reliable
-
-## Risks and technical constraints
-- GitHub DOM selectors are private implementation details and can change.
-- Authenticated vs signed-out rendering differs.
-- Large PRs may lazy-load or virtualize some content.
-- Split/unified views may expose different anchors or structures.
-- Silent failure is currently too easy because the extension has no result reporting.
-
-## Definition of a safer upgraded baseline
-The extension should next provide:
-- supported-page detection
-- a result message like “12 files marked viewed” or “no viewed controls found”
-- isolated selector/constants module
-- clearer manual test steps for authenticated PR review pages
-
-## Installation
-1. Clone or download this repository.
-2. Open `chrome://extensions`.
-3. Enable **Developer mode**.
-4. Click **Load unpacked** and choose this folder.
-
-## Current manual test checklist
-1. Open an authenticated GitHub pull request on the **Files changed** tab.
-2. Open the extension popup.
-3. Try **Viewed**.
-4. Confirm files become marked viewed if GitHub exposes per-file viewed controls.
-5. Try **Reset**.
-6. Confirm viewed state is removed.
-7. Repeat on a larger PR and note any missing/lazy-loaded files.
-
-## Local validation used for this review
+## Local validation used for this feature
 - `python3 -c "import json; json.load(open('manifest.json'))"`
 - `node --check popup.js`
-- live GitHub DOM inspection on a public PR files page via browser automation
+- `node --check githubPage.js`
+- `node --check service-worker.js`
 
-## Recommended next task owner guidance
-If picking up Task 02, do **not** add major features yet. First make the extension observable and maintainable.
+## Runtime validation / loadability
+This project is a Chrome extension, so there is no dev server to restart. The correct runtime validation is:
+- Chrome can reload the unpacked extension successfully
+- the popup opens without script errors
+- the feature works on a real GitHub PR **Files changed** page
 
-If picking up Task 03, prefer **file navigation** as the first genuine review-helper feature.
+## Current permissions
+- `activeTab`
+- `scripting`
+- host permission for `https://github.com/*`
+
+These stay intentionally small for the current popup-driven workflow.
+
+## Validation notes
+The navigation helper uses lightweight DOM heuristics:
+- changed files are detected from GitHub file containers
+- commented files are detected from common inline/review thread containers
+- next-file navigation scrolls to the next matching file relative to the current viewport
+
+That makes the feature useful today, while keeping the code simple enough to adapt if GitHub changes its DOM later.
