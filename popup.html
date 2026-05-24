@@ -28,6 +28,44 @@
         line-height: 1.4;
       }
 
+      .mode-toggle {
+        display: flex;
+        gap: 4px;
+        margin-top: 10px;
+        padding: 3px;
+        border-radius: 8px;
+        background: #f0f0f0;
+      }
+
+      .mode-toggle button {
+        flex: 1;
+        padding: 6px 8px;
+        font-size: 12px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        cursor: pointer;
+        color: #555;
+        width: auto;
+      }
+
+      .mode-toggle button.active {
+        background: white;
+        color: #111;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        font-weight: 600;
+      }
+
+      .mode-badge {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+        background: #e8e8e8;
+        color: #555;
+      }
+
       .summary {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -105,6 +143,25 @@
           background: #20252d;
         }
 
+        .mode-toggle {
+          background: #1a1f27;
+        }
+
+        .mode-toggle button {
+          color: #aaa;
+        }
+
+        .mode-toggle button.active {
+          background: #2d333b;
+          color: #f0f3f6;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .mode-badge {
+          background: #2d333b;
+          color: #aaa;
+        }
+
         button {
           background: #20252d;
           border-color: #3b4452;
@@ -116,6 +173,13 @@
   <body>
     <h1>GitHub PR Review Helper</h1>
     <p>Use this on a GitHub pull request's <strong>Files changed</strong> tab.</p>
+
+    <div class="mode-toggle">
+      <button id="modeAuto" class="active">Auto</button>
+      <button id="modeClassic">Classic</button>
+      <button id="modeNew">New UI</button>
+    </div>
+    <div><span id="modeBadge" class="mode-badge">Detecting…</span></div>
 
     <div class="summary">
       <div class="summary-card">

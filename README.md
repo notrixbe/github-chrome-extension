@@ -3,12 +3,13 @@
 A lightweight Chrome extension for GitHub pull request review pages.
 
 ## Version
-Current version: **1.2.0**
+Current version: **1.3.0**
 
 ## What it does now
-This release adds a real PR navigation helper on top of the original bulk-viewed workflow.
+PR navigation helper with support for both GitHub's classic and new (Preview) UI experiences.
 
 Features:
+- **Classic / New UI toggle** — switch between GitHub's classic experience (`/files`) and new experience (`/changes`), or use Auto to detect automatically
 - **Refresh page summary** from the popup
 - See counts for:
   - changed files
@@ -18,7 +19,8 @@ Features:
 - **Jump to next file with comments**
 - **Mark all files as viewed**
 - **Reset all viewed files**
-- clearer feedback when the current page is unsupported or GitHub is not exposing the needed controls
+- Mode preference is persisted across sessions
+- Clearer feedback when the current page is unsupported or GitHub is not exposing the needed controls
 
 ## Why this feature was chosen
 For large pull requests, the biggest pain is often navigation rather than raw toggling. This version helps reviewers answer:

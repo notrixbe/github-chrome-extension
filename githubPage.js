@@ -1,80 +1,93 @@
-const SELECTORS = {
-  reviewedCheckboxes: '.js-reviewed-checkbox',
-  filesChangedContainer: '#files',
-  file: '.file',
-  fileHeader: '.file-header',
-  filePathLink: '.file-header a[href*="#diff-"]',
-  commentIndicators: [
-    '.review-thread',
-    '.js-resolvable-timeline-thread-container',
-    '.inline-comments',
-    '.js-inline-comments-container',
-    '.comment-holder',
-    '.js-comment-container'
-  ].join(', ')
-};
-
-function isPullRequestFilesPage() {
-  return /\/pull\/\d+\/files(?:$|[?#])/.test(window.location.pathname + window.location.search + window.location.hash)
-    || Boolean(document.querySelector(SELECTORS.filesChangedContainer));
+function getUrlPath() {
+  return window.location.pathname + window.location.search + window.location.hash;
 }
 
-function getReviewedCheckboxes() {
-  return Array.from(document.querySelectorAll(SELECTORS.reviewedCheckboxes));
+function detectMode() {
+  const urlPath = getUrlPath();
+
+  if (CLASSIC_MODE.urlPattern.test(urlPath)) {
+    return CLASSIC_MODE;
+  }
+
+  if (NEW_MODE.urlPattern.test(urlPath)) {
+    return NEW_MODE;
+  }
+
+  if (document.querySelector(CLASSIC_MODE.selectors.container)) {
+    return CLASSIC_MODE;
+  }
+
+  if (document.querySelector(NEW_MODE.selectors.container)) {
+    return NEW_MODE;
+  }
+
+  return null;
 }
 
-function getFileElements() {
-  return Array.from(document.querySelectorAll(SELECTORS.file));
+function resolveMode(requestedModeName) {
+  if (requestedModeName === 'classic') {
+    return CLASSIC_MODE;
+  }
+
+  if (requestedModeName === 'new') {
+    return NEW_MODE;
+  }
+
+  return detectMode();
 }
 
-function getFileLabel(fileEl, index) {
-  const link = fileEl.querySelector(SELECTORS.filePathLink);
+function isPullRequestFilesPage(mode) {
+  return mode.urlPattern.test(getUrlPath())
+    || Boolean(document.querySelector(mode.selectors.container));
+}
+
+function getFileLabel(fileEl, index, selectors) {
+  const link = fileEl.querySelector(selectors.filePathLink);
   const text = link?.textContent?.trim();
 
   return text || `File ${index + 1}`;
 }
 
-function fileHasComments(fileEl) {
-  return Boolean(fileEl.querySelector(SELECTORS.commentIndicators));
-}
+function collectFileMetadata(mode) {
+  const { selectors } = mode;
+  const fileElements = Array.from(document.querySelectorAll(selectors.file));
 
-function getFileCheckbox(fileEl) {
-  return fileEl.querySelector(SELECTORS.reviewedCheckboxes);
-}
-
-function collectFileMetadata() {
-  return getFileElements().map((fileEl, index) => {
-    const checkbox = getFileCheckbox(fileEl);
+  return fileElements.map((fileEl, index) => {
+    const viewedControl = fileEl.querySelector(selectors.viewedControl);
 
     return {
       index,
-      label: getFileLabel(fileEl, index),
-      hasComments: fileHasComments(fileEl),
-      viewed: checkbox ? Boolean(checkbox.checked) : null,
+      label: getFileLabel(fileEl, index, selectors),
+      hasComments: Boolean(fileEl.querySelector(selectors.commentIndicators)),
+      viewed: viewedControl ? mode.isControlViewed(viewedControl) : null,
       top: fileEl.getBoundingClientRect().top,
       element: fileEl
     };
   });
 }
 
-function summarizePage() {
-  if (!isPullRequestFilesPage()) {
+function summarizePage(requestedModeName) {
+  const mode = resolveMode(requestedModeName);
+
+  if (!mode || !isPullRequestFilesPage(mode)) {
     return {
       ok: false,
       isPullRequestFilesPage: false,
+      detectedMode: mode?.name ?? null,
       message: 'This page is not a supported GitHub pull request Files changed view.'
     };
   }
 
-  const checkboxes = getReviewedCheckboxes();
-  const files = collectFileMetadata();
+  const files = collectFileMetadata(mode);
   const filesWithComments = files.filter((file) => file.hasComments).length;
   const unviewedFiles = files.filter((file) => file.viewed === false).length;
+  const viewedControlCount = document.querySelectorAll(mode.selectors.viewedControl).length;
 
   return {
     ok: true,
     isPullRequestFilesPage: true,
-    viewedControlCount: checkboxes.length,
+    detectedMode: mode.name,
+    viewedControlCount,
     fileCount: files.length,
     filesWithComments,
     unviewedFiles,
@@ -84,8 +97,10 @@ function summarizePage() {
   };
 }
 
-function toggleReviewedState(targetChecked) {
-  if (!isPullRequestFilesPage()) {
+function toggleReviewedState(targetChecked, requestedModeName) {
+  const mode = resolveMode(requestedModeName);
+
+  if (!mode || !isPullRequestFilesPage(mode)) {
     return {
       ok: false,
       reason: 'unsupported-page',
@@ -93,9 +108,9 @@ function toggleReviewedState(targetChecked) {
     };
   }
 
-  const checkboxes = getReviewedCheckboxes();
+  const controls = Array.from(document.querySelectorAll(mode.selectors.viewedControl));
 
-  if (!checkboxes.length) {
+  if (!controls.length) {
     return {
       ok: false,
       reason: 'no-controls',
@@ -105,9 +120,9 @@ function toggleReviewedState(targetChecked) {
 
   let changed = 0;
 
-  for (const checkbox of checkboxes) {
-    if (checkbox.checked !== targetChecked) {
-      checkbox.click();
+  for (const control of controls) {
+    if (mode.isControlViewed(control) !== targetChecked) {
+      control.click();
       changed += 1;
     }
   }
@@ -118,11 +133,11 @@ function toggleReviewedState(targetChecked) {
     ok: true,
     reason: changed > 0 ? 'updated' : 'unchanged',
     changed,
-    total: checkboxes.length,
-    unchanged: checkboxes.length - changed,
+    total: controls.length,
+    unchanged: controls.length - changed,
     message: changed > 0
-      ? `Updated ${changed} of ${checkboxes.length} file viewed toggles (${actionLabel}).`
-      : `Nothing changed. All ${checkboxes.length} file viewed toggles were already ${actionLabel}.`
+      ? `Updated ${changed} of ${controls.length} file viewed toggles (${actionLabel}).`
+      : `Nothing changed. All ${controls.length} file viewed toggles were already ${actionLabel}.`
   };
 }
 
@@ -145,8 +160,10 @@ function findCurrentFileIndex(files) {
   return Math.max(lastAboveFoldIndex, 0);
 }
 
-function navigateToFile(mode) {
-  if (!isPullRequestFilesPage()) {
+function navigateToFile(direction, requestedModeName) {
+  const mode = resolveMode(requestedModeName);
+
+  if (!mode || !isPullRequestFilesPage(mode)) {
     return {
       ok: false,
       reason: 'unsupported-page',
@@ -154,7 +171,7 @@ function navigateToFile(mode) {
     };
   }
 
-  const files = collectFileMetadata();
+  const files = collectFileMetadata(mode);
 
   if (!files.length) {
     return {
@@ -164,10 +181,10 @@ function navigateToFile(mode) {
     };
   }
 
-  const matcher = mode === 'next-commented'
+  const matcher = direction === 'next-commented'
     ? (file) => file.hasComments
     : (file) => file.viewed === false;
-  const label = mode === 'next-commented' ? 'file with comments' : 'unviewed file';
+  const label = direction === 'next-commented' ? 'file with comments' : 'unviewed file';
   const currentIndex = findCurrentFileIndex(files);
 
   for (let offset = 1; offset <= files.length; offset += 1) {
@@ -177,7 +194,7 @@ function navigateToFile(mode) {
       continue;
     }
 
-    const header = candidate.element.querySelector(SELECTORS.fileHeader) || candidate.element;
+    const header = candidate.element.querySelector(mode.selectors.fileHeader) || candidate.element;
     header.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     return {
@@ -192,7 +209,7 @@ function navigateToFile(mode) {
   return {
     ok: false,
     reason: 'no-match',
-    message: mode === 'next-commented'
+    message: direction === 'next-commented'
       ? 'No files with comments were found on this page.'
       : 'No unviewed files were found on this page.'
   };
@@ -200,17 +217,17 @@ function navigateToFile(mode) {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'github-pr-helper:analyze') {
-    sendResponse(summarizePage());
+    sendResponse(summarizePage(message.uiMode));
     return false;
   }
 
   if (message?.type === 'github-pr-helper:set-viewed-state') {
-    sendResponse(toggleReviewedState(Boolean(message.targetChecked)));
+    sendResponse(toggleReviewedState(Boolean(message.targetChecked), message.uiMode));
     return false;
   }
 
   if (message?.type === 'github-pr-helper:navigate') {
-    sendResponse(navigateToFile(message.mode));
+    sendResponse(navigateToFile(message.direction, message.uiMode));
     return false;
   }
 
