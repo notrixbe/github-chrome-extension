@@ -1,25 +1,211 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <meta charset="UTF-8" />
+    <title>GitHub PR Review Helper</title>
     <style>
-      body {
-        min-width: 200px;
-        padding: 10px;
+      :root {
+        color-scheme: light dark;
         font-family: Arial, sans-serif;
       }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+        padding: 14px;
+        background: Canvas;
+        color: CanvasText;
+      }
+
+      h1 {
+        font-size: 16px;
+        margin: 0 0 6px;
+      }
+
+      p {
+        margin: 0;
+        color: #555;
+        line-height: 1.4;
+      }
+
+      .mode-toggle {
+        display: flex;
+        gap: 4px;
+        margin-top: 10px;
+        padding: 3px;
+        border-radius: 8px;
+        background: #f0f0f0;
+      }
+
+      .mode-toggle button {
+        flex: 1;
+        padding: 6px 8px;
+        font-size: 12px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        cursor: pointer;
+        color: #555;
+        width: auto;
+      }
+
+      .mode-toggle button.active {
+        background: white;
+        color: #111;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        font-weight: 600;
+      }
+
+      .mode-badge {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+        background: #e8e8e8;
+        color: #555;
+      }
+
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .summary-card {
+        padding: 10px;
+        border-radius: 10px;
+        background: #f4f4f4;
+        text-align: center;
+      }
+
+      .summary-card strong {
+        display: block;
+        font-size: 18px;
+        margin-bottom: 2px;
+      }
+
+      .summary-card span {
+        font-size: 11px;
+        color: #666;
+      }
+
+      .stack {
+        display: grid;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
       button {
         width: 100%;
-        margin: 5px 0;
-        padding: 8px;
+        padding: 10px 12px;
         font-size: 14px;
         cursor: pointer;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+        background: white;
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      #status {
+        margin-top: 12px;
+        padding: 10px;
+        border-radius: 8px;
+        background: #f4f4f4;
+        font-size: 13px;
+        line-height: 1.4;
+        white-space: pre-wrap;
+      }
+
+      #status[data-tone="error"] {
+        background: #fff1f1;
+        color: #8a1c1c;
+      }
+
+      #status[data-tone="success"] {
+        background: #eef9f0;
+        color: #196127;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        p,
+        .summary-card span {
+          color: #c7c7c7;
+        }
+
+        .summary-card,
+        #status {
+          background: #20252d;
+        }
+
+        .mode-toggle {
+          background: #1a1f27;
+        }
+
+        .mode-toggle button {
+          color: #aaa;
+        }
+
+        .mode-toggle button.active {
+          background: #2d333b;
+          color: #f0f3f6;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .mode-badge {
+          background: #2d333b;
+          color: #aaa;
+        }
+
+        button {
+          background: #20252d;
+          border-color: #3b4452;
+          color: #f0f3f6;
+        }
       }
     </style>
   </head>
   <body>
-    <h2>Mark files as</h2>
-    <button id="viewAll">Viewed</button>
-    <button id="unviewAll">Reset</button>
+    <h1>GitHub PR Review Helper</h1>
+    <p>Use this on a GitHub pull request's <strong>Files changed</strong> tab.</p>
+
+    <div class="mode-toggle">
+      <button id="modeAuto" class="active">Auto</button>
+      <button id="modeClassic">Classic</button>
+      <button id="modeNew">New UI</button>
+    </div>
+    <div><span id="modeBadge" class="mode-badge">Detecting…</span></div>
+
+    <div class="summary">
+      <div class="summary-card">
+        <strong id="summaryFiles">—</strong>
+        <span>Changed files</span>
+      </div>
+      <div class="summary-card">
+        <strong id="summaryUnviewed">—</strong>
+        <span>Unviewed</span>
+      </div>
+      <div class="summary-card">
+        <strong id="summaryCommented">—</strong>
+        <span>With comments</span>
+      </div>
+    </div>
+
+    <div class="stack">
+      <button id="analyze">Refresh page summary</button>
+      <button id="nextUnviewed">Jump to next unviewed file</button>
+      <button id="nextCommented">Jump to next file with comments</button>
+      <button id="viewAll">Mark all files as viewed</button>
+      <button id="unviewAll">Reset all viewed files</button>
+    </div>
+
+    <div id="status">Checking current tab…</div>
+
     <script src="popup.js"></script>
   </body>
 </html>
